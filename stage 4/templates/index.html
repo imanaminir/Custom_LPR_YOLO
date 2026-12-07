@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پنل هوشمند مدیریت گیت و تشخیص پلاک (LPR)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Tahoma, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .container { max-width: 1520px; margin: 0 auto; padding: 14px 18px 28px; }
+
+    /* Header */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;
+    }
+    .title-group h1 { font-size: 17px; font-weight: 700; }
+    .title-group p { font-size: 12px; color: var(--muted); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid var(--border); background: #273449; color: var(--text);
+      padding: 7px 12px; border-radius: 8px; cursor: pointer;
+      font-family: inherit; font-size: 12px; transition: .15s;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary { background: #0284c7; border-color: #0369a1; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-success { background: #15803d; border-color: #166534; }
+    .btn-success:hover { background: #166534; }
+    .btn-warn { background: #b45309; border-color: #92400e; }
+    .btn-warn:hover { background: #92400e; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 15px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 2px; }
+    .kpi-dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    /* Main Split: Live Camera + Latest Event */
+    .live-grid {
+      display: grid; grid-template-columns: 2.2fr 1fr;
+      gap: 14px; margin-bottom: 16px;
+    }
+    @media (max-width: 1024px) {
+      .live-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+    }
+    .panel-header {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 700; font-size: 13px; background: rgba(15, 23, 42, 0.45);
+    }
+    .video-wrap {
+      background: #000; width: 100%; aspect-ratio: 16 / 9;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+    /* Latest Event Card */
+    .latest-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .crop-preview {
+      width: 100%; height: 110px; background: var(--surface-2);
+      border: 1px dashed var(--border); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .crop-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .plate-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #f8fafc; color: #0f172a; border: 2px solid #1e3a8a;
+      border-right: 10px solid #1d4ed8; border-radius: 6px;
+      padding: 3px 10px; font-weight: 700; font-size: 14px;
+      direction: ltr; unicode-bidi: embed; white-space: nowrap;
+    }
+    .plate-badge.lg { font-size: 19px; padding: 6px 14px; align-self: center; }
+
+    /* Table Toolbar & Table */
+    .table-toolbar {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      padding: 5px 11px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); cursor: pointer; font-size: 12px;
+    }
+    .pill.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .search-input {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 6px 11px; border-radius: 8px;
+      width: 260px; font-family: inherit; font-size: 12px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 9px 10px; text-align: right;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+      vertical-align: middle;
+    }
+    th {
+      background: #162033; color: #cbd5e1; font-size: 12px;
+      white-space: nowrap; position: sticky; top: 0;
+    }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    tr.row-review td { background: rgba(245, 158, 11, 0.08); }
+    tr.row-review:hover td { background: rgba(245, 158, 11, 0.14); }
+
+    .thumb-group { display: flex; gap: 4px; align-items: center; }
+    .thumb {
+      width: 82px; height: 28px; object-fit: cover; border-radius: 4px;
+      border: 1px solid var(--border); cursor: pointer; background: #000;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .b-green { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .b-blue { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .b-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .b-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .b-purple { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .b-gray { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .wb-chip {
+      display: inline-block; background: #0f2942; border: 1px solid #0284c7;
+      color: #bae6fd; border-radius: 5px; padding: 1px 6px;
+      font-size: 11px; margin: 1px 2px; direction: ltr;
+    }
+    .wb-desc { font-size: 11px; color: var(--muted); display: block; margin-top: 2px; }
+    .mono { direction: ltr; unicode-bidi: embed; font-family: Consolas, monospace; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 11px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center;
+      z-index: 1000; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; width: 100%; max-width: 660px;
+      max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-lg { max-width: 860px; }
+    .modal-head {
+      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 700; font-size: 14px;
+    }
+    .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-foot {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 12px; color: #cbd5e1; }
+    .form-control {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 7px 10px; border-radius: 8px;
+      font-family: inherit; font-size: 13px;
+    }
+    textarea.form-control { min-height: 74px; resize: vertical; }
+    .wb-checklist {
+      display: flex; flex-direction: column; gap: 6px;
+      max-height: 150px; overflow-y: auto;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px;
+    }
+    .wb-check-item { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+    .crop-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .crop-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px; text-align: center;
+    }
+    .crop-box img { max-width: 100%; max-height: 75px; border-radius: 4px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="title-group">
+      <h1>سامانه هوشمند مدیریت گیت و تشخیص پلاک (LPR — فاز ۴)</h1>
+      <p id="engine-status-text">در حال اتصال به سرویس...</p>
+    </div>
+    <div class="topbar-actions">
+      <span id="fps-badge" class="badge b-blue mono">FPS: --</span>
+      <button class="btn" onclick="openRefModal()">لیست خودروها و بارنامه‌های امروز</button>
+      <button class="btn btn-primary" onclick="openManualModal()">+ ثبت تردد دستی</button>
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">خودروهای حاضر در محوطه</div>
+        <div class="kpi-val" id="kpi-in-yard" style="color: var(--blue)">0</div>
+      </div>
+      <div class="kpi-dot" style="background: var(--blue)"></div>
+    </div>
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">کل ترددهای امروز</div>
+        <div class="kpi-val" id="kpi-today">0</div>
+      </div>
+      <div class="kpi-dot" style="background: var(--green)"></div>
+    </div>
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">نیازمند بررسی / ثبت دلیل</div>
+        <div class="kpi-val" id="kpi-review" style="color: var(--amber)">0</div>
+      </div>
+      <div class="kpi-dot" style="background: var(--amber)"></div>
+    </div>
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-label">ترددهای تکمیل‌شده امروز</div>
+        <div class="kpi-val" id="kpi-completed" style="color: var(--green)">0</div>
+      </div>
+      <div class="kpi-dot" style="background: var(--purple)"></div>
+    </div>
+  </div>
+
+  <!-- Live Camera + Latest Event -->
+  <div class="live-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <span>پخش زنده دوربین گیت (راست به چپ: ورود | چپ به راست: خروج)</span>
+        <span id="cam-status-badge" class="badge b-gray">در حال اتصال...</span>
+      </div>
+      <div class="video-wrap">
+        <img id="live-stream" src="/video_feed" alt="Live Gate Camera" />
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span>آخرین رویداد ثبت‌شده گیت</span>
+        <span id="latest-dir-badge" class="badge b-gray">بدون رویداد</span>
+      </div>
+      <div class="latest-body" id="latest-event-box">
+        <div class="crop-preview">
+          <span class="muted">با عبور اولین خودرو، تصویر کراپ‌شده پلاک اینجا نمایش داده می‌شود</span>
+        </div>
+        <div class="muted" style="text-align:center;">منتظر عبور خودرو از خط گیت...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Visits Table -->
+  <div class="panel">
+    <div class="table-toolbar">
+      <div class="filter-pills">
+        <button class="pill active" data-filter="ALL" onclick="setFilter('ALL', this)">همه ترددها</button>
+        <button class="pill" data-filter="IN_YARD" onclick="setFilter('IN_YARD', this)">حاضر در محوطه</button>
+        <button class="pill" data-filter="REVIEW" onclick="setFilter('REVIEW', this)">نیازمند بررسی / بدون دلیل</button>
+        <button class="pill" data-filter="COMPLETED" onclick="setFilter('COMPLETED', this)">تکمیل‌شده</button>
+      </div>
+      <input
+        type="text"
+        id="search-box"
+        class="search-input"
+        placeholder="جستجو در پلاک، راننده، شماره بارنامه یا توضیحات..."
+        oninput="renderTable()"
+      />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>تصویر پلاک</th>
+            <th>شماره پلاک</th>
+            <th>دسته / راننده</th>
+            <th>عملیات / علت حضور</th>
+            <th>بارنامه(ها)</th>
+            <th>زمان ورود</th>
+            <th>زمان خروج</th>
+            <th>مدت حضور</th>
+            <th>وضعیت</th>
+            <th>توضیحات اپراتور</th>
+            <th>عملیات</th>
+          </tr>
+        </thead>
+        <tbody id="visits-tbody">
+          <tr><td colspan="12" style="text-align:center; padding:24px;" class="muted">در حال بارگذاری...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Visit Modal -->
+<div class="modal-backdrop" id="edit-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="edit-modal-title">ویرایش رکورد تردد</span>
+      <button class="btn btn-sm" onclick="closeModal('edit-modal')">بستن</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id" />
+      <div class="crop-compare" id="edit-crops"></div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>شماره پلاک (فرمت ۸ کاراکتری مثل 27ع95987)</label>
+          <input type="text" id="edit-plate" class="form-control" />
+          <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); margin-top:2px;">
+            <input type="checkbox" id="edit-rematch" checked />
+            در صورت تغییر پلاک، بارنامه‌های امروز خودکار بازتطبیق شوند
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label>نام راننده / شخص</label>
+          <input type="text" id="edit-driver" class="form-control" placeholder="اختیاری" />
+        </div>
+
+        <div class="form-group">
+          <label>دسته‌بندی خودرو</label>
+          <select id="edit-category" class="form-control">
+            <option value="CARGO">باری</option>
+            <option value="STAFF">کارکنان</option>
+            <option value="VIP_GUEST">مهمان دائم</option>
+            <option value="UNKNOWN">نامعلوم</option>
+            <option value="OTHER">سایر</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>نوع عملیات / علت مراجعه</label>
+          <select id="edit-operation" class="form-control">
+            <option value="UNLOAD">تخلیه بار (ورودی)</option>
+            <option value="LOAD">بارگیری (خروجی)</option>
+            <option value="UNLOAD_AND_LOAD">تخلیه + بارگیری</option>
+            <option value="STAFF">تردد کارکنان</option>
+            <option value="UNSCHEDULED">خارج از برنامه امروز</option>
+            <option value="VISITOR">بازدیدکننده / مهمان</option>
+            <option value="SERVICE">خدماتی / اداری</option>
+            <option value="UNKNOWN">نامعلوم (نیازمند دلیل)</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label>بارنامه‌های ثبت‌شده امروز (تیک بزنید یا بردارید)</label>
+          <div class="wb-checklist" id="edit-waybills-list"></div>
+        </div>
+
+        <div class="form-group full">
+          <label>شماره بارنامه / سند دستی خارج از برنامه (در صورت چند مورد با ویرگول جدا کنید)</label>
+          <input type="text" id="edit-manual-wb" class="form-control" placeholder="مثلاً: سند-9045، فاکتور-112" />
+        </div>
+
+        <div class="form-group full">
+          <label>توضیحات و علت حضور (ثبت توسط اپراتور)</label>
+          <textarea id="edit-notes" class="form-control" placeholder="علت مراجعه، نام تحویل‌گیرنده یا توضیحات تکمیلی..."></textarea>
+        </div>
+
+        <div class="form-group full">
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="edit-needs-review" />
+            همچنان به عنوان «نیازمند بررسی» علامت‌گذاری بماند
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('edit-modal')">انصراف</button>
+      <button class="btn btn-success" onclick="saveVisitEdit()">ذخیره تغییرات</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manual Visit Modal -->
+<div class="modal-backdrop" id="manual-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>ثبت تردد دستی (ورود یا خروج)</span>
+      <button class="btn btn-sm" onclick="closeModal('manual-modal')">بستن</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>شماره پلاک (مثل 27ع95987)</label>
+          <input type="text" id="man-plate" class="form-control" placeholder="27ع95987" />
+        </div>
+        <div class="form-group">
+          <label>جهت تردد</label>
+          <select id="man-dir" class="form-control">
+            <option value="IN">ورود به محوطه (IN)</option>
+            <option value="OUT">خروج از محوطه (OUT)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>شماره بارنامه/سند دستی (اختیاری)</label>
+          <input type="text" id="man-wb" class="form-control" placeholder="اگر بارنامه در سیستم است خالی بگذارید" />
+        </div>
+        <div class="form-group">
+          <label>نام راننده (اختیاری)</label>
+          <input type="text" id="man-driver" class="form-control" />
+        </div>
+        <div class="form-group full">
+          <label>توضیحات (اختیاری)</label>
+          <textarea id="man-notes" class="form-control" placeholder="توضیح اپراتور..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('manual-modal')">انصراف</button>
+      <button class="btn btn-primary" onclick="submitManualVisit()">ثبت تردد</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reference Seed Data Modal -->
+<div class="modal-backdrop" id="ref-modal">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <span>لیست خودروهای ثبت‌شده و بارنامه‌های برنامه‌ریزی‌شده امروز</span>
+      <button class="btn btn-sm" onclick="closeModal('ref-modal')">بستن</button>
+    </div>
+    <div class="modal-body" id="ref-modal-body">در حال بارگذاری...</div>
+  </div>
+</div>
+
+<!-- Image Zoom Modal -->
+<div class="modal-backdrop" id="img-modal" onclick="closeModal('img-modal')">
+  <div class="modal" style="max-width:520px; text-align:center; padding:14px;" onclick="event.stopPropagation()">
+    <img id="zoom-img" src="" style="max-width:100%; border-radius:8px;" />
+    <div style="margin-top:10px;">
+      <button class="btn btn-sm" onclick="closeModal('img-modal')">بستن</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allVisits = [];
+  let referenceData = { vehicles: [], waybills: [] };
+  let activeFilter = 'ALL';
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function formatShortTime(ts) {
+    if (!ts) return '—';
+    const parts = ts.split(' ');
+    return parts.length === 2 ? parts[1] : ts;
+  }
+
+  function opBadgeClass(op) {
+    if (op === 'UNLOAD') return 'b-blue';
+    if (op === 'LOAD') return 'b-purple';
+    if (op === 'UNLOAD_AND_LOAD') return 'b-green';
+    if (op === 'STAFF') return 'b-gray';
+    if (op === 'UNSCHEDULED' || op === 'UNKNOWN') return 'b-amber';
+    return 'b-blue';
+  }
+
+  function statusBadgeClass(st) {
+    if (st === 'IN_YARD') return 'b-blue';
+    if (st === 'COMPLETED') return 'b-green';
+    if (st === 'UNCLOSED' || st === 'ORPHAN_EXIT') return 'b-red';
+    return 'b-gray';
+  }
+
+  function setFilter(filterName, btn) {
+    activeFilter = filterName;
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    renderTable();
+  }
+
+  function renderLatestEvent(ev) {
+    const box = document.getElementById('latest-event-box');
+    const dirBadge = document.getElementById('latest-dir-badge');
+    if (!ev) return;
+
+    dirBadge.className = 'badge ' + (ev.direction === 'IN' ? 'b-green' : 'b-amber');
+    dirBadge.textContent = ev.direction === 'IN' ? 'ورود ثبت شد' : 'خروج ثبت شد';
+
+    const v = ev.visit || {};
+    const wbHtml = (v.waybills || []).map(w => `<span class="wb-chip">${escapeHtml(w.waybill_no)}</span>`).join(' ');
+    const imgHtml = ev.image_url
+      ? `<img src="${ev.image_url}" alt="plate crop" onclick="zoomImage('${ev.image_url}')" style="cursor:pointer;" />`
+      : `<span class="muted">بدون تصویر (ثبت دستی)</span>`;
+
+    box.innerHTML = `
+      <div class="crop-preview">${imgHtml}</div>
+      <div class="plate-badge lg">${escapeHtml(ev.formatted_plate)}</div>
+      <div style="display:flex; justify-content:space-between; font-size:12px;">
+        <span class="muted">ساعت ثبت:</span>
+        <span class="mono">${escapeHtml(ev.event_time)}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px;">
+        <span class="muted">دسته / راننده:</span>
+        <span>${escapeHtml(v.category_label || 'نامعلوم')} ${v.driver_name ? '— ' + escapeHtml(v.driver_name) : ''}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+        <span class="muted">نوع عملیات:</span>
+        <span class="badge ${opBadgeClass(v.operation_type)}">${escapeHtml(v.operation_label || '—')}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; gap:8px;">
+        <span class="muted">بارنامه(ها):</span>
+        <div>${wbHtml || '<span class="muted">—</span>'}</div>
+      </div>
+      ${v.id ? `<button class="btn btn-warn" onclick="openEditModal(${v.id})">ویرایش / ثبت دلیل برای این تردد</button>` : ''}
+    `;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('visits-tbody');
+    const q = (document.getElementById('search-box').value || '').trim().toLowerCase();
+
+    const filtered = allVisits.filter(v => {
+      if (activeFilter === 'IN_YARD' && v.status !== 'IN_YARD') return false;
+      if (activeFilter === 'COMPLETED' && v.status !== 'COMPLETED') return false;
+      if (activeFilter === 'REVIEW' && !v.needs_review) return false;
+      if (q) {
+        const hay = [
+          v.plate, v.formatted_plate, v.driver_name, v.notes, v.manual_waybills,
+          v.operation_label, v.category_label,
+          ...(v.waybills || []).map(w => w.waybill_no + ' ' + w.cargo_desc)
+        ].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:24px;" class="muted">رکوردی برای نمایش وجود ندارد.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(v => {
+      const thumbs = [];
+      if (v.entry_image) thumbs.push(`<img class="thumb" src="${v.entry_image}" title="تصویر ورود" onclick="zoomImage('${v.entry_image}')" />`);
+      if (v.exit_image) thumbs.push(`<img class="thumb" src="${v.exit_image}" title="تصویر خروج" onclick="zoomImage('${v.exit_image}')" />`);
+
+      const wbChips = (v.waybills || []).map(w =>
+        `<div><span class="wb-chip">${escapeHtml(w.waybill_no)}</span> <span class="muted">${escapeHtml(w.cargo_desc || '')}</span></div>`
+      ).join('');
+      const manualWb = v.manual_waybills
+        ? `<div><span class="wb-chip" style="border-color:var(--amber); color:#fde68a;">${escapeHtml(v.manual_waybills)}</span></div>`
+        : '';
+
+      const reviewTag = v.needs_review
+        ? `<div><span class="badge b-amber" style="margin-top:3px;">نیازمند بررسی</span></div>`
+        : '';
+
+      const editedTag = v.is_edited ? `<div class="muted">ویرایش‌شده</div>` : '';
+
+      return `
+        <tr class="${v.needs_review ? 'row-review' : ''}">
+          <td class="mono">${v.id}</td>
+          <td><div class="thumb-group">${thumbs.join('') || '<span class="muted">—</span>'}</div></td>
+          <td>
+            <div class="plate-badge">${escapeHtml(v.formatted_plate)}</div>
+            ${editedTag}
+          </td>
+          <td>
+            <div><strong>${escapeHtml(v.category_label)}</strong></div>
+            <div class="muted">${escapeHtml(v.driver_name || 'ثبت‌نشده')}</div>
+          </td>
+          <td><span class="badge ${opBadgeClass(v.operation_type)}">${escapeHtml(v.operation_label)}</span></td>
+          <td>${wbChips}${manualWb || (!wbChips ? '<span class="muted">—</span>' : '')}</td>
+          <td class="mono" title="${escapeHtml(v.entry_time || '')}">${formatShortTime(v.entry_time)}</td>
+          <td class="mono" title="${escapeHtml(v.exit_time || '')}">${formatShortTime(v.exit_time)}</td>
+          <td>${escapeHtml(v.duration_text)}</td>
+          <td>
+            <span class="badge ${statusBadgeClass(v.status)}">${escapeHtml(v.status_label)}</span>
+            ${reviewTag}
+          </td>
+          <td style="max-width:200px;">${escapeHtml(v.notes || '—')}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-sm" onclick="openEditModal(${v.id})">ویرایش</button>
+            ${v.status === 'IN_YARD' ? `<button class="btn btn-sm btn-warn" onclick="forceExit(${v.id})">ثبت خروج</button>` : ''}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function fetchReference() {
+    const res = await fetch('/api/reference');
+    referenceData = await res.json();
+  }
+
+  async function refreshDashboard() {
+    try {
+      const res = await fetch('/api/dashboard');
+      const data = await res.json();
+
+      document.getElementById('kpi-in-yard').textContent = data.summary.in_yard;
+      document.getElementById('kpi-today').textContent = data.summary.today_total;
+      document.getElementById('kpi-review').textContent = data.summary.needs_review;
+      document.getElementById('kpi-completed').textContent = data.summary.completed_today;
+
+      const live = data.live;
+      document.getElementById('engine-status-text').textContent = live.status_message || 'فعال';
+      document.getElementById('fps-badge').textContent = `FPS: ${live.current_fps} (Proc: ${live.proc_fps})`;
+
+      const camBadge = document.getElementById('cam-status-badge');
+      if (live.camera_ok) {
+        camBadge.className = 'badge b-green';
+        camBadge.textContent = 'دوربین فعال';
+      } else {
+        camBadge.className = 'badge b-amber';
+        camBadge.textContent = live.status_message || 'آفلاین';
+      }
+
+      if (live.latest_event) {
+        renderLatestEvent(live.latest_event);
+      }
+
+      allVisits = data.visits || [];
+      renderTable();
+    } catch (e) {
+      document.getElementById('engine-status-text').textContent = 'قطع ارتباط با سرور محلی';
+    }
+  }
+
+  async function openEditModal(visitId) {
+    await fetchReference();
+    const v = allVisits.find(x => x.id === visitId);
+    if (!v) return;
+
+    document.getElementById('edit-id').value = v.id;
+    document.getElementById('edit-modal-title').textContent = `ویرایش تردد شماره #${v.id}`;
+    document.getElementById('edit-plate').value = v.plate;
+    document.getElementById('edit-driver').value = v.driver_name || '';
+    document.getElementById('edit-category').value = v.vehicle_category || 'UNKNOWN';
+    document.getElementById('edit-operation').value = v.operation_type || 'UNKNOWN';
+    document.getElementById('edit-manual-wb').value = v.manual_waybills || '';
+    document.getElementById('edit-notes').value = v.notes || '';
+    document.getElementById('edit-needs-review').checked = Boolean(v.needs_review);
+    document.getElementById('edit-rematch').checked = true;
+
+    const cropsDiv = document.getElementById('edit-crops');
+    cropsDiv.innerHTML = `
+      <div class="crop-box">
+        <div class="muted">تصویر کراپ ورود</div>
+        ${v.entry_image ? `<img src="${v.entry_image}" />` : '<div class="muted" style="margin-top:16px;">ندارد</div>'}
+      </div>
+      <div class="crop-box">
+        <div class="muted">تصویر کراپ خروج</div>
+        ${v.exit_image ? `<img src="${v.exit_image}" />` : '<div class="muted" style="margin-top:16px;">ندارد</div>'}
+      </div>
+    `;
+
+    const wbContainer = document.getElementById('edit-waybills-list');
+    const selectedIds = new Set(v.waybill_ids || []);
+    if (!referenceData.waybills.length) {
+      wbContainer.innerHTML = '<span class="muted">بارنامه‌ای برای امروز ثبت نشده است.</span>';
+    } else {
+      wbContainer.innerHTML = referenceData.waybills.map(w => `
+        <label class="wb-check-item">
+          <input type="checkbox" class="edit-wb-cb" value="${w.id}" ${selectedIds.has(w.id) ? 'checked' : ''} />
+          <span class="wb-chip">${escapeHtml(w.waybill_no)}</span>
+          <span>${escapeHtml(w.formatted_plate)} — ${escapeHtml(w.operation_label)} (${escapeHtml(w.cargo_desc)})</span>
+        </label>
+      `).join('');
+    }
+
+    document.getElementById('edit-modal').classList.add('open');
+  }
+
+  async function saveVisitEdit() {
+    const id = Number(document.getElementById('edit-id').value);
+    const waybillIds = Array.from(document.querySelectorAll('.edit-wb-cb:checked')).map(cb => Number(cb.value));
+
+    const payload = {
+      plate: document.getElementById('edit-plate').value,
+      driver_name: document.getElementById('edit-driver').value,
+      vehicle_category: document.getElementById('edit-category').value,
+      operation_type: document.getElementById('edit-operation').value,
+      manual_waybills: document.getElementById('edit-manual-wb').value,
+      notes: document.getElementById('edit-notes').value,
+      needs_review: document.getElementById('edit-needs-review').checked,
+      rematch_on_plate_change: document.getElementById('edit-rematch').checked,
+      waybill_ids: waybillIds,
+    };
+
+    const res = await fetch(`/api/visits/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      closeModal('edit-modal');
+      await refreshDashboard();
+    } else {
+      alert('خطا در ذخیره تغییرات');
+    }
+  }
+
+  async function forceExit(visitId) {
+    if (!confirm('آیا خروج دستی برای این خودرو ثبت شود؟')) return;
+    const res = await fetch(`/api/visits/${visitId}/force-exit`, { method: 'POST' });
+    if (res.ok) await refreshDashboard();
+  }
+
+  function openManualModal() {
+    document.getElementById('man-plate').value = '';
+    document.getElementById('man-wb').value = '';
+    document.getElementById('man-driver').value = '';
+    document.getElementById('man-notes').value = '';
+    document.getElementById('manual-modal').classList.add('open');
+  }
+
+  async function submitManualVisit() {
+    const plate = document.getElementById('man-plate').value.trim();
+    if (!plate) return alert('لطفاً شماره پلاک را وارد کنید.');
+
+    const payload = {
+      plate,
+      direction: document.getElementById('man-dir').value,
+      manual_waybills: document.getElementById('man-wb').value.trim(),
+      driver_name: document.getElementById('man-driver').value.trim(),
+      notes: document.getElementById('man-notes').value.trim(),
+    };
+
+    const res = await fetch('/api/visits/manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      closeModal('manual-modal');
+      await refreshDashboard();
+    } else {
+      alert('خطا در ثبت تردد دستی');
+    }
+  }
+
+  async function openRefModal() {
+    await fetchReference();
+    const body = document.getElementById('ref-modal-body');
+
+    const wbRows = referenceData.waybills.map(w => `
+      <tr>
+        <td><span class="wb-chip">${escapeHtml(w.waybill_no)}</span></td>
+        <td><span class="plate-badge">${escapeHtml(w.formatted_plate)}</span></td>
+        <td><span class="badge ${opBadgeClass(w.operation_type)}">${escapeHtml(w.operation_label)}</span></td>
+        <td>${escapeHtml(w.cargo_desc)}</td>
+        <td><span class="badge b-gray">${escapeHtml(w.status)}</span></td>
+      </tr>
+    `).join('');
+
+    const vehRows = referenceData.vehicles.map(v => `
+      <tr>
+        <td><span class="plate-badge">${escapeHtml(v.formatted_plate)}</span></td>
+        <td><strong>${escapeHtml(v.category_label)}</strong></td>
+        <td>${escapeHtml(v.driver_name)}</td>
+        <td>${escapeHtml(v.vehicle_type)}</td>
+        <td class="muted">${escapeHtml(v.notes)}</td>
+      </tr>
+    `).join('');
+
+    body.innerHTML = `
+      <h3 style="font-size:13px; color:#7dd3fc;">بارنامه‌های برنامه‌ریزی‌شده امروز (${referenceData.today})</h3>
+      <table>
+        <thead><tr><th>شماره بارنامه</th><th>پلاک</th><th>عملیات</th><th>شرح بار</th><th>وضعیت</th></tr></thead>
+        <tbody>${wbRows}</tbody>
+      </table>
+      <h3 style="font-size:13px; color:#86efac; margin-top:10px;">خودروهای ثبت‌شده در سیستم (هر پلاک خارج از این لیست «نامعلوم» ثبت می‌شود)</h3>
+      <table>
+        <thead><tr><th>پلاک</th><th>دسته</th><th>راننده / مالک</th><th>نوع خودرو</th><th>توضیحات</th></tr></thead>
+        <tbody>${vehRows}</tbody>
+      </table>
+    `;
+    document.getElementById('ref-modal').classList.add('open');
+  }
+
+  function zoomImage(url) {
+    document.getElementById('zoom-img').src = url;
+    document.getElementById('img-modal').classList.add('open');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  fetchReference();
+  refreshDashboard();
+  setInterval(refreshDashboard, 1500);
+</script>
+</body>
+</html>
